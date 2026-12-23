@@ -87,7 +87,7 @@ $nextMembersUrl = feedSidebarUrl($selectedTopic, $selectedAuthor, $topicPage, mi
             }
             $commentCount = count($comments);
             ?>
-            <article class="post-card">
+            <article class="post-card" data-post-id="<?= $postId ?>">
                 <div class="post-header">
                     <div class="user-info">
                         <div class="avatar" aria-hidden="true"></div>

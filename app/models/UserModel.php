@@ -6,7 +6,11 @@ final class UserModel
 {
     public static function findByNick(PDO $pdo, string $nick): ?array
     {
-        $st = $pdo->prepare('SELECT id, nick, contact, password_hash, created_at, updated_at FROM users WHERE nick = :nick');
+        $st = $pdo->prepare(
+            'SELECT id, nick, contact, password_hash, role, is_banned, ban_reason,
+                    banned_at, banned_until, created_at, updated_at
+             FROM users WHERE nick = :nick'
+        );
         $st->execute([':nick' => $nick]);
         $row = $st->fetch();
         return $row ?: null;
@@ -14,7 +18,10 @@ final class UserModel
 
     public static function findById(PDO $pdo, int $id): ?array
     {
-        $st = $pdo->prepare('SELECT id, nick, contact, created_at, updated_at FROM users WHERE id = :id');
+        $st = $pdo->prepare(
+            'SELECT id, nick, contact, role, is_banned, banned_until, created_at, updated_at
+             FROM users WHERE id = :id'
+        );
         $st->execute([':id' => $id]);
         $row = $st->fetch();
         return $row ?: null;

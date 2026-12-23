@@ -24,7 +24,8 @@ final class PostModel
             $where[] = 'u.nick = :nick';
             $params[':nick'] = $authorNick;
         }
-        $whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
+        $where[] = 'p.removed_at IS NULL';
+        $whereSql = 'WHERE ' . implode(' AND ', $where);
 
         $countSql = 'SELECT COUNT(*) FROM posts p JOIN users u ON u.id=p.user_id LEFT JOIN topics t ON t.id=p.topic_id ' . $whereSql;
         $countSt = $pdo->prepare($countSql);
@@ -60,7 +61,7 @@ final class PostModel
         $offset = max(0, $offset);
 
         if ($topicId !== null) {
-            $countSt = $pdo->prepare('SELECT COUNT(*) FROM posts WHERE topic_id = :tid');
+            $countSt = $pdo->prepare('SELECT COUNT(*) FROM posts WHERE topic_id = :tid AND removed_at IS NULL');
             $countSt->execute([':tid' => $topicId]);
             $total = (int)$countSt->fetchColumn();
 
@@ -69,7 +70,7 @@ final class PostModel
                        u.nick
                 FROM posts p
                 JOIN users u ON u.id = p.user_id
-                WHERE p.topic_id = :tid
+                WHERE p.topic_id = :tid AND p.removed_at IS NULL
                 ORDER BY p.created_at DESC, p.id DESC
                 LIMIT :limit OFFSET :offset
             ');
@@ -80,7 +81,7 @@ final class PostModel
             return ['items' => $st->fetchAll(), 'total' => $total];
         }
 
-        $total = (int)$pdo->query('SELECT COUNT(*) FROM posts')->fetchColumn();
+        $total = (int)$pdo->query('SELECT COUNT(*) FROM posts WHERE removed_at IS NULL')->fetchColumn();
         $st = $pdo->prepare('
             SELECT p.id, p.title, p.body, p.photo_url, p.created_at, p.updated_at,
                    u.nick,
@@ -88,6 +89,7 @@ final class PostModel
             FROM posts p
             JOIN users u ON u.id = p.user_id
             LEFT JOIN topics t ON t.id = p.topic_id
+            WHERE p.removed_at IS NULL
             ORDER BY p.created_at DESC, p.id DESC
             LIMIT :limit OFFSET :offset
         ');
@@ -126,9 +128,23 @@ final class PostModel
         if ($postId < 1) {
             return false;
         }
-        $st = $pdo->prepare('SELECT 1 FROM posts WHERE id = :id');
+        $st = $pdo->prepare('SELECT 1 FROM posts WHERE id = :id AND removed_at IS NULL');
         $st->execute([':id' => $postId]);
         return (bool)$st->fetchColumn();
+    }
+
+    /**
+     * Учитывает просмотр карточки поста в публичной ленте.
+     */
+    public static function trackView(PDO $pdo, int $postId, ?int $userId): void
+    {
+        if ($postId < 1 || !self::exists($pdo, $postId)) {
+            return;
+        }
+        $st = $pdo->prepare(
+            'INSERT INTO post_views (post_id, user_id) VALUES (:pid, :uid)'
+        );
+        $st->execute([':pid' => $postId, ':uid' => $userId !== null && $userId > 0 ? $userId : null]);
     }
 
     /** @return bool true if the post is liked after this call, false if unliked */

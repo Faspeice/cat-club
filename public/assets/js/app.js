@@ -162,12 +162,46 @@
     }
   }
 
+  function trackPostViews() {
+    var cards = document.querySelectorAll('[data-post-id]');
+    if (!cards.length || !('IntersectionObserver' in window) || !window.fetch) return;
+
+    var observer = new IntersectionObserver(
+      function (entries, obs) {
+        for (var i = 0; i < entries.length; i++) {
+          if (!entries[i].isIntersecting) continue;
+          var card = entries[i].target;
+          obs.unobserve(card);
+          if (card.getAttribute('data-view-sent') === '1') continue;
+          card.setAttribute('data-view-sent', '1');
+          var postId = parseInt(card.getAttribute('data-post-id'), 10);
+          if (!postId) continue;
+          window
+            .fetch('/api/posts/view', {
+              method: 'POST',
+              credentials: 'same-origin',
+              keepalive: true,
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ postId: postId }),
+            })
+            .catch(function () {});
+        }
+      },
+      { threshold: 0.35 }
+    );
+
+    for (var j = 0; j < cards.length; j++) {
+      observer.observe(cards[j]);
+    }
+  }
+
   function initUi() {
     bindPasswordToggles();
     bindOpenPanels();
     bindSwitchAuth();
     bindNavToggle();
     applyHashPanels();
+    trackPostViews();
   }
 
   if (document.readyState === 'loading') {

@@ -1,8 +1,8 @@
 /.idea/
 /app/config/config.php
 /public/.phpunit.result.cache
-/public/.htaccess
-/public/uploads/
+/public/uploads/*
+!/public/uploads/demo-cat-*.jpg
 *.log
 *.tmp
 *.bak

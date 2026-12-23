@@ -72,10 +72,38 @@ function actionFail(string $message, string $redirectPath, int $status = 422): n
 
 function currentUser(): array
 {
-    if (!empty($_SESSION['user']) && is_array($_SESSION['user'])) {
-        return array_merge(['is_auth' => true], $_SESSION['user']);
+    if (empty($_SESSION['user']) || !is_array($_SESSION['user'])) {
+        return ['is_auth' => false];
     }
-    return ['is_auth' => false];
+
+    // Проверяем актуальность учётной записи: смена роли или блокировка
+    // администратором должны действовать без повторного входа.
+    global $config;
+    $userId = (int)($_SESSION['user']['id'] ?? 0);
+    if ($userId > 0 && is_array($config)) {
+        try {
+            $pdo = Db::pdo($config);
+            $row = UserModel::findById($pdo, $userId);
+            if (!$row) {
+                unset($_SESSION['user']);
+                return ['is_auth' => false];
+            }
+            $banActive = !empty($row['is_banned'])
+                && (empty($row['banned_until']) || strtotime((string)$row['banned_until']) > time());
+            if ($banActive) {
+                $_SESSION = [];
+                session_regenerate_id(true);
+                return ['is_auth' => false];
+            }
+            $_SESSION['user']['nick'] = (string)$row['nick'];
+            $_SESSION['user']['contact'] = (string)$row['contact'];
+            $_SESSION['user']['role'] = (string)($row['role'] ?? 'user');
+        } catch (Throwable $e) {
+            // Если БД временно недоступна, не разрушаем уже открытую сессию.
+        }
+    }
+
+    return array_merge(['is_auth' => true], $_SESSION['user']);
 }
 
 /**
@@ -293,11 +321,35 @@ $path = $parsed['path'];
 $segments = $parsed['segments'];
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
+// Административный REST API (/api/admin/...)
+if (str_starts_with($path, '/api/admin')) {
+    require __DIR__ . '/admin-api.php';
+    exit;
+}
+
 // API
 if (str_starts_with($path, '/api/')) {
     if (strtoupper($method) !== 'POST') {
         Response::json(['ok' => false, 'error' => 'Method not allowed'], 405);
     }
+
+    // Учёт просмотра карточки поста из публичной ленты (без CSRF: операция
+    // не меняет пользовательские данные и не требует авторизации).
+    if ($path === '/api/posts/view') {
+        $pdoView = safeDb($config);
+        $rawView = file_get_contents('php://input');
+        $viewData = is_string($rawView) ? json_decode($rawView, true) : null;
+        if (!is_array($viewData)) {
+            $viewData = $_POST;
+        }
+        $postId = (int)($viewData['postId'] ?? $viewData['post_id'] ?? 0);
+        if ($pdoView && $postId > 0) {
+            $viewUserId = !empty($_SESSION['user']['id']) ? (int)$_SESSION['user']['id'] : null;
+            PostModel::trackView($pdoView, $postId, $viewUserId);
+        }
+        Response::json(['ok' => true], 202);
+    }
+
     if (!Csrf::validate(Input::str($_POST, 'csrf_token', 200))) {
         if (wantsJson()) {
             Response::json(['ok' => false, 'error' => 'CSRF'], 403);
@@ -350,8 +402,19 @@ if (str_starts_with($path, '/api/')) {
         if (!$u || empty($u['password_hash']) || !password_verify($pass, (string)$u['password_hash'])) {
             authFail('login', 'Неверный ник или пароль', 401);
         }
+        if (!empty($u['is_banned'])) {
+            $bannedUntil = $u['banned_until'] ?? null;
+            if ($bannedUntil === null || $bannedUntil === '' || strtotime((string)$bannedUntil) > time()) {
+                authFail('login', 'Учётная запись заблокирована администратором', 403);
+            }
+        }
 
-        $_SESSION['user'] = ['id' => (int)$u['id'], 'nick' => (string)$u['nick'], 'contact' => (string)$u['contact']];
+        $_SESSION['user'] = [
+            'id' => (int)$u['id'],
+            'nick' => (string)$u['nick'],
+            'contact' => (string)$u['contact'],
+            'role' => (string)($u['role'] ?? 'user'),
+        ];
         session_regenerate_id(true);
         if (wantsJson()) {
             Response::json(['ok' => true, 'user' => ['id' => (int)$u['id'], 'nick' => (string)$u['nick']]]);

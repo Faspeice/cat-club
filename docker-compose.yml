@@ -25,6 +25,8 @@ services:
       CATCLUB_DB_DSN: "pgsql:host=db;port=5432;dbname=cat_club"
       CATCLUB_DB_USER: "postgres"
       CATCLUB_DB_PASS: "postgres"
+      CATCLUB_JWT_SECRET: "catclub-dev-jwt-secret-change-me-2026"
+      CATCLUB_ADMIN_CORS: "http://localhost:5173,http://127.0.0.1:5173,http://localhost:8080"
     volumes:
       - ./:/var/www/html
       - ./docker/app/config.php:/var/www/html/app/config/config.php:ro

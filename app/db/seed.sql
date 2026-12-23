@@ -1,16 +1,20 @@
 -- Seed data (demo)
 
-INSERT INTO users (nick, contact, password_hash)
+INSERT INTO users (nick, contact, password_hash, role)
 VALUES
-  ('lubluKoshek', 'test@example.com', '$2y$10$v7T0n7XfSyR7VjYb8BEOvO/7sGf3sK4P4lq4u7Q7mTtJQhQxVfQXq'),
-  ('catOwner2', 'owner2@example.com', '$2y$10$Q1yq9bq0E5pQz8t0I1tF1O8uF3zQm2kK8mQb9O8Jx8o2oYyGxvP8e')
-ON CONFLICT DO NOTHING;
+  ('lubluKoshek', 'test@example.com', '$2y$10$qVL6cTH5Otsh3iPy5zOMVenYh4aMpdZ3/ERXClho17dFHVQTouAke', 'user'),
+  ('catOwner2', 'owner2@example.com', '$2y$10$IPdFeXcDHSK8OvxhmvzrJO0z929qSmIwiQFGijzsCQDp.4ocJx7gO', 'user'),
+  ('admin', 'admin@catclub.ru', '$2y$10$jwRjNBtVwwxhoqbgerKKSucRNQ2LmOIR9P4URK2HWDIOcvpuUZRAO', 'admin'),
+  ('moderator', 'moderator@catclub.ru', '$2y$10$yiPo6f94hZ4tfsX7spEUmupmgSKfldf9Og.inPdIL0x17ieZTOeXy', 'moderator')
+ON CONFLICT (nick) DO NOTHING;
 
--- NOTE: password hashes above are placeholders; you can re-seed with real ones via registration.
+-- Пароли демонстрационных учётных записей:
+-- admin / Admin12345, moderator / Moder12345,
+-- lubluKoshek / User12345, catOwner2 / CatOwner12345.
 
 INSERT INTO pets (owner_id, name, breed, age, photo_url, story)
 SELECT u.id, 'Сэр Николас I', 'Сиамская кошка', 9,
-  'https://images.unsplash.com/photo-1513245543132-31f507417b26?auto=format&fit=crop&w=900&q=80',
+  '/uploads/demo-cat-1.jpg',
   'Сэр Николас — барон фон ободранных обоев.'
 FROM users u WHERE u.nick='lubluKoshek'
 ON CONFLICT DO NOTHING;
@@ -22,7 +26,7 @@ VALUES
 ON CONFLICT DO NOTHING;
 
 INSERT INTO posts (user_id, topic_id, title, body, photo_url)
-SELECT u.id, t.id, 'Мой кот любит бананы!', 'Внезапно оказалось, что мой кот обожает бананы.', 'https://placekitten.com/600/300'
+SELECT u.id, t.id, 'Мой кот любит бананы!', 'Внезапно оказалось, что мой кот обожает бананы.', '/uploads/demo-cat-1.jpg'
 FROM users u, topics t
 WHERE u.nick='lubluKoshek' AND t.slug='yumor'
 ON CONFLICT DO NOTHING;
