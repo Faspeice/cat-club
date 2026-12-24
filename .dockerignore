@@ -1,0 +1,6 @@
+.git
+.idea
+*.log
+*.tmp
+*.bak
+app/config/config.php

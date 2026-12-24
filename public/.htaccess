@@ -1,0 +1,31 @@
+# Apache: ЧПУ, единая точка входа и ограничение доступа к служебным файлам.
+Options -Indexes
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Не трогаем существующие файлы и каталоги (assets, uploads, favicon).
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+
+    # Всё остальное — на фронт-контроллер.
+    RewriteRule ^ index.php [QSA,L]
+</IfModule>
+
+# Запрет прямого доступа к внутренним каталогам, если web-root настроен выше public/.
+<IfModule mod_rewrite.c>
+    RewriteRule ^(app|docker|nginx|tests|docs)(/|$) - [F,L]
+</IfModule>
+
+<FilesMatch "\.(sql|md|json|lock|ini)$">
+    Require all denied
+</FilesMatch>
+
+# Базовые заголовки безопасности.
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+    Header set X-Frame-Options "SAMEORIGIN"
+    Header set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>

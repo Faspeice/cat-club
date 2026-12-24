@@ -53,14 +53,16 @@ psql -d cat_club -f app/db/seed_demo.sql
 
 ## Конфиг приложения
 
-Скопируйте `app/config/config.example.php` в `app/config/config.php` и заполните
-креды БД. В окружении можно задать:
+Скопируйте `app/config/config.example.php` в `app/config/config.php`. Параметры
+читаются из переменных окружения:
 
 | Переменная | Назначение |
 |---|---|
 | `CATCLUB_DB_DSN` | DSN PostgreSQL |
 | `CATCLUB_DB_USER` | пользователь БД |
 | `CATCLUB_DB_PASS` | пароль БД |
+| `DATABASE_URL` | строка `postgresql://...` (Railway/Heroku), если DSN не задан |
+| `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD` | альтернативный набор |
 | `CATCLUB_JWT_SECRET` | секрет подписи JWT (обязательно сменить в продакшене) |
 | `CATCLUB_ADMIN_CORS` | разрешённые origin админки через запятую |
 
@@ -96,6 +98,15 @@ docker compose up --build
 
 В `public/.htaccess` уже включена перезапись на `index.php` и запрет доступа
 к служебным каталогам.
+
+## Развёртывание на Railway
+
+- публичный сайт: `Dockerfile.railway` (PHP 8.3 + Apache, слушает `$PORT`);
+- админка: отдельный репозиторий `cat-admin/catclub-admin`, Dockerfile с Node + nginx;
+- БД: Railway Postgres, в public достаточно `DATABASE_URL=${{Postgres.DATABASE_URL}}`;
+- схему применить через `psql "$DATABASE_PUBLIC_URL" -f app/db/schema.sql`.
+
+Подробная пошаговая инструкция — в [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
 ## Учётные записи (демо)
 

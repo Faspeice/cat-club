@@ -1,0 +1,33 @@
+FROM php:8.3-apache
+
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends libpq-dev; \
+    docker-php-ext-install pdo_pgsql; \
+    a2enmod rewrite; \
+    rm -rf /var/lib/apt/lists/*; \
+    printf '%s\n' \
+      'upload_max_filesize=8M' \
+      'post_max_size=10M' \
+      'memory_limit=256M' \
+      'max_execution_time=60' \
+      'display_errors=Off' \
+      'log_errors=On' \
+      'expose_php=Off' \
+      'session.use_strict_mode=1' \
+      'session.cookie_httponly=1' \
+      'session.cookie_samesite=Lax' \
+      > /usr/local/etc/php/conf.d/zz-catclub.ini
+
+WORKDIR /var/www/html
+
+COPY . /var/www/html
+RUN cp /var/www/html/app/config/config.example.php /var/www/html/app/config/config.php
+
+COPY docker/apache/000-default.conf /etc/apache2/sites-available/000-default.conf
+COPY docker/apache/entrypoint.sh /usr/local/bin/railway-entrypoint.sh
+RUN chmod +x /usr/local/bin/railway-entrypoint.sh
+
+EXPOSE 8080
+
+CMD ["/usr/local/bin/railway-entrypoint.sh"]

@@ -10,9 +10,7 @@ WORKDIR /var/www/html
 
 COPY . /var/www/html
 
-RUN if [ ! -f /var/www/html/app/config/config.php ]; then \
-      cp /var/www/html/app/config/config.example.php /var/www/html/app/config/config.php; \
-    fi
+RUN cp /var/www/html/app/config/config.example.php /var/www/html/app/config/config.php
 
 EXPOSE 9000
 
